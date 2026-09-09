@@ -1,0 +1,30 @@
+#!/bin/sh
+
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+printf '%s\n' 'Checking Go formatting...'
+unformatted=$(
+	git ls-files --cached --others --exclude-standard -- '*.go' |
+		while IFS= read -r file; do
+			[ -n "$file" ] || continue
+			gofmt -l "$file"
+		done
+)
+
+if [ -n "$unformatted" ]; then
+	printf '%s\n' 'The following Go files are not formatted:' >&2
+	printf '  %s\n' "$unformatted" >&2
+	printf '%s\n' 'Run "gofmt -w" on them before committing.' >&2
+	exit 1
+fi
+
+printf '%s\n' 'Running go vet...'
+go vet ./...
+
+printf '%s\n' 'Running tests...'
+go test ./...
+
+printf '%s\n' 'Pre-commit checks passed.'
